@@ -8,6 +8,9 @@ This file provides guidance to AI coding agents when working with code in this r
 # Build
 dotnet build src
 
+# Start TestApi on https://localhost:5201 ("stop" and "logs" also work). The live tests need it.
+.\Start-Dev.ps1
+
 # Run all tests (run from src/ so global.json selects the MTP runner)
 cd src && dotnet test
 
@@ -19,6 +22,8 @@ dotnet pack src/FluentHttp/FluentHttp.csproj --configuration Release
 ```
 
 Solution file: `src/FluentHttp.slnx`. `dotnet build`/`dotnet pack` take `src` as the path argument. Tests run on Microsoft.Testing.Platform (opted in via `src/global.json`), which the SDK discovers from the working directory — so run `dotnet test` from inside `src/`. On the .NET 10 SDK, `dotnet test` no longer accepts a bare directory path.
+
+Without TestApi, only the live tests fail; the tests in `src/Tests/Mock` need no server. Re-run `Start-Dev.ps1` after changing `src/TestApi`.
 
 ## Project Structure
 
