@@ -1,7 +1,8 @@
 namespace Fuzn.FluentHttp.Testing;
 
 /// <summary>
-/// Thrown by <see cref="MockHttpHandler"/> when a request does not match any configured rule.
+/// Thrown by <see cref="MockHttpHandler"/> when a request does not match any configured rule, or when a
+/// content factory returns <c>null</c>.
 /// </summary>
 public class MockHttpException : Exception
 {

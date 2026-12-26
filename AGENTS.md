@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Build & Test Commands
 
@@ -37,6 +37,7 @@ Key types:
 - **FluentHttpResponse** - Response wrapper with `ContentAs<T>()` for deserialization. Implements `IDisposable`.
 - **FluentHttpResponse\<T>** - Generic typed response with lazy `Data` property (deserializes on first access).
 - **FluentHttpStreamResponse** - For streaming/large downloads. Implements `IDisposable` and `IAsyncDisposable`.
+- **FluentHttpHeaders** - Read-only view of all response headers. Merges .NET's response and content header collections, and forwards the typed properties of both.
 - **FluentHttpDefaults** - Static global defaults for JSON options and serializer.
 - **ISerializerProvider** - Interface for pluggable serialization (default: `SystemTextJsonSerializerProvider`).
 

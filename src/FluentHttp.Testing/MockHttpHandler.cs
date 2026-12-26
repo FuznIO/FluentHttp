@@ -204,7 +204,7 @@ public class MockHttpHandler : HttpMessageHandler
 
         var bodyBytes = await RequestBodyReader.ReadAsByteArray(request.Content, cancellationToken);
         var body = bodyBytes is null ? null : RequestBodyReader.Decode(request.Content, bodyBytes);
-        Capture(request, body, bodyBytes);
+        var captured = Capture(request, body, bodyBytes);
 
         MockRule? matched;
         lock (_gate)
@@ -213,7 +213,7 @@ public class MockHttpHandler : HttpMessageHandler
         }
 
         if (matched is not null)
-            return await matched.CreateResponse(request, cancellationToken);
+            return await matched.CreateResponse(request, captured, cancellationToken);
 
         throw new MockHttpException(
             $"No rule matched the request: {request.Method} {request.RequestUri}. " +
@@ -230,7 +230,7 @@ public class MockHttpHandler : HttpMessageHandler
         return rule;
     }
 
-    private void Capture(HttpRequestMessage request, string? body, byte[]? bodyBytes)
+    private CapturedRequest Capture(HttpRequestMessage request, string? body, byte[]? bodyBytes)
     {
         var headers = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
@@ -254,5 +254,7 @@ public class MockHttpHandler : HttpMessageHandler
 
         lock (_gate)
             _requests.Add(captured);
+
+        return captured;
     }
 }

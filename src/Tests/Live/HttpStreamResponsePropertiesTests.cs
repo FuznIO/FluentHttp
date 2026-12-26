@@ -71,17 +71,18 @@ public class HttpStreamResponsePropertiesTests : Test
     }
 
     [Test]
-    public async Task StreamResponse_ContentHeaders_AreAccessible()
+    public async Task StreamResponse_Headers_IncludeContentHeaders()
     {
         await Scenario()
-            .Step("Stream response content headers are accessible", async _ =>
+            .Step("Stream response content headers are in Headers", async _ =>
             {
                 var client = SuiteData.HttpClientFactory.CreateClient();
                 
                 await using var streamResponse = await client.Url("/api/stream/download").GetStream();
 
                 Assert.IsTrue(streamResponse.IsSuccessful);
-                Assert.IsNotNull(streamResponse.ContentHeaders);
+                Assert.IsTrue(streamResponse.Headers.Contains("Content-Disposition"));
+                Assert.IsNotNull(streamResponse.Headers.ContentType);
             })
             .Run();
     }

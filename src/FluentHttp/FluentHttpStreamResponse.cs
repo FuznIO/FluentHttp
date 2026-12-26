@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 
 namespace Fuzn.FluentHttp;
 
@@ -16,6 +15,7 @@ public class FluentHttpStreamResponse : IDisposable, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(response);
         InnerResponse = response;
+        Headers = new FluentHttpHeaders(response);
     }
 
     /// <summary>
@@ -24,14 +24,9 @@ public class FluentHttpStreamResponse : IDisposable, IAsyncDisposable
     public HttpResponseMessage InnerResponse { get; }
 
     /// <summary>
-    /// Gets the response headers.
+    /// Gets all response headers, including content headers (e.g., Content-Type, Content-Disposition, Expires).
     /// </summary>
-    public HttpResponseHeaders Headers => InnerResponse.Headers;
-
-    /// <summary>
-    /// Gets the content headers (e.g., Content-Type, Content-Length, Content-Disposition).
-    /// </summary>
-    public HttpContentHeaders ContentHeaders => InnerResponse.Content.Headers;
+    public FluentHttpHeaders Headers { get; }
 
     /// <summary>
     /// Gets the HTTP status code of the response.
@@ -56,12 +51,12 @@ public class FluentHttpStreamResponse : IDisposable, IAsyncDisposable
     /// <summary>
     /// Gets the content length in bytes, if available.
     /// </summary>
-    public long? ContentLength => InnerResponse.Content.Headers.ContentLength;
+    public long? ContentLength => Headers.ContentLength;
 
     /// <summary>
     /// Gets the content type of the response, if available.
     /// </summary>
-    public string? ContentType => InnerResponse.Content.Headers.ContentType?.MediaType;
+    public string? ContentType => Headers.ContentType?.MediaType;
 
     /// <summary>
     /// Gets the suggested file name from the Content-Disposition header, if available.
@@ -70,7 +65,7 @@ public class FluentHttpStreamResponse : IDisposable, IAsyncDisposable
     {
         get
         {
-            var contentDisposition = InnerResponse.Content.Headers.ContentDisposition;
+            var contentDisposition = Headers.ContentDisposition;
             return contentDisposition?.FileNameStar ?? contentDisposition?.FileName?.Trim('"');
         }
     }

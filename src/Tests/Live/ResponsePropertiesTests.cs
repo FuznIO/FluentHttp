@@ -21,18 +21,36 @@ public class ResponsePropertiesTests : Test
     }
 
     [Test]
-    public async Task Response_ContentHeaders_AreAccessible()
+    public async Task Response_Headers_IncludeContentHeaders()
     {
         await Scenario()
-            .Step("Access content headers", async _ =>
+            .Step("Access content headers through Headers", async _ =>
             {
                 var client = SuiteData.HttpClientFactory.CreateClient();
 
                 var response = await client.Url("/api/response/json").Get();
 
                 Assert.IsTrue(response.IsSuccessful);
-                Assert.IsNotNull(response.ContentHeaders);
-                Assert.IsNotNull(response.ContentHeaders.ContentType);
+                Assert.AreEqual("application/json", response.Headers.ContentType?.MediaType);
+                Assert.IsTrue(response.Headers.Contains("Content-Type"));
+            })
+            .Run();
+    }
+
+    [Test]
+    public async Task Response_Headers_IncludeExpires_WhenServerDisablesCaching()
+    {
+        await Scenario()
+            .Step("Read all no-cache headers from Headers", async _ =>
+            {
+                var client = SuiteData.HttpClientFactory.CreateClient();
+
+                var response = await client.Url("/api/headers/no-cache").Get();
+
+                Assert.IsTrue(response.IsSuccessful);
+                Assert.IsTrue(response.Headers.GetValues("Cache-Control").Any(v => v.Contains("no-store")));
+                Assert.IsTrue(response.Headers.GetValues("Pragma").Contains("no-cache"));
+                Assert.AreEqual("0", response.Headers.GetValues("Expires").Single());
             })
             .Run();
     }

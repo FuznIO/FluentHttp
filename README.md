@@ -19,6 +19,7 @@ It's built to be easy to test: the companion **`Fuzn.FluentHttp.Testing`** packa
   - [Other Options](#other-options)
 - [Working with Responses](#working-with-responses)
   - [FluentHttpResponse / FluentHttpResponse&lt;T&gt;](#fluenthttpresponse--fluenthttpresponset)
+  - [Response Headers](#response-headers)
   - [Streaming Responses](#streaming-responses)
 - [Serialization](#serialization)
   - [Changing the Default Serializer](#changing-the-default-serializer)
@@ -38,6 +39,7 @@ It's built to be easy to test: the companion **`Fuzn.FluentHttp.Testing`** packa
   - [Simulate failures and timeouts](#simulate-failures-and-timeouts)
   - [Different response per call (sequences)](#different-response-per-call-sequences)
   - [Serialization](#serialization-1)
+- [Upgrading to 1.0](#upgrading-to-10)
 - [License](#license)
 
 ## Installation
@@ -214,9 +216,7 @@ string? contentType = response.ContentType;
 long? contentLength = response.ContentLength;
 Version version = response.Version;
 
-// Access headers and cookies
-var headers = response.Headers;
-var contentHeaders = response.ContentHeaders;
+// Access cookies
 var cookies = response.Cookies;
 
 // Access underlying messages
@@ -232,6 +232,33 @@ if (response.TryContentAs<User>(out var user))
     // Use user
 }
 ```
+
+### Response Headers
+
+`response.Headers` contains **all** headers the server sent. .NET splits them in two (`HttpResponseMessage.Headers` and `HttpResponseMessage.Content.Headers`, where `Content-Type` and `Expires` are found); FluentHttp puts them back together. Header names are case-insensitive. The same type, `FluentHttpHeaders`, is used for streaming responses.
+
+```csharp
+// Read by name
+string[] values = response.Headers["Expires"];              // Throws if the header is missing
+IEnumerable<string> same = response.Headers.GetValues("Expires");
+
+if (response.Headers.TryGetValues("X-Request-Id", out var ids)) { /* ... */ }
+bool cached = response.Headers.Contains("Age");
+
+// Typed properties
+CacheControlHeaderValue? cacheControl = response.Headers.CacheControl;
+Uri? location = response.Headers.Location;
+MediaTypeHeaderValue? contentType = response.Headers.ContentType;
+DateTimeOffset? lastModified = response.Headers.LastModified;
+
+// All headers
+foreach (var header in response.Headers)
+    Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
+```
+
+`Headers.Expires` is a date. If the server sends a value that is not a date, such as `Expires: 0`, it gives `DateTimeOffset.MinValue`. Use `Headers["Expires"]` to get the text.
+
+The headers are read-only. Use `response.InnerResponse` for the original .NET collections.
 
 ### Streaming Responses
 
@@ -374,6 +401,7 @@ dotnet add package Fuzn.FluentHttp.Testing
 |---|---|
 | Status only | `.RespondWith(HttpStatusCode.Created)` |
 | Body — JSON by default, or any content type | `.RespondWithContent(dto)` · `.RespondWithContent(dto, "application/xml")` |
+| Body built from the request | `.RespondWithContent(req => new PersonDto { Id = int.Parse(req.Query["id"].Single()) })` (also `async req` and `async (req, ct)`) |
 | Raw body (string sent as-is) | `.RespondWithContent("<rss/>", "application/xml")` |
 | Custom message or factory | `.RespondWith(message)` · `.RespondWith(req => …)` · `.RespondWith(async (req, ct) => …)` |
 | Transport error or timeout | `.RespondWithException(new HttpRequestException())` · `.RespondWithTimeout()` |
@@ -498,7 +526,17 @@ handler.WhenGet("/api/slow")
     .WithResponseDelay(TimeSpan.FromMilliseconds(200))
     .RespondWith(HttpStatusCode.OK);
 
-// Build the response from the incoming request (sync or async factory).
+// Build the body from the incoming request. Return an object and it is serialized for you.
+// The request is a CapturedRequest, so the query and body are already read.
+handler.WhenGet("/api/person").RespondWithContent(req =>
+    new PersonDto { Id = int.Parse(req.Query["id"].Single()) });
+handler.WhenPost("/api/person").RespondWithContent(req => req.ContentAs<PersonDto>()!, statusCode: HttpStatusCode.Created);
+
+// Async works too: async req => ... or async (req, ct) => ...
+handler.WhenGet("/api/report").RespondWithContent(async (req, ct) =>
+    await File.ReadAllTextAsync("report.json", ct));
+
+// Build the whole response, including the status code, from the incoming HttpRequestMessage (sync or async factory).
 handler.WhenPost("/api/echo")
     .RespondWith(async (req, ct) =>
     {
@@ -587,6 +625,22 @@ Every `RespondWith*` variant has a sequence form (`ThenRespondWith`, `ThenRespon
 Object-based `RespondWithContent(...)`, object-based `WithContent(...)` matching, and `CapturedRequest.ContentAs<T>()` all use the same serializer FluentHttp resolves for the message's Content-Type against `FluentHttpDefaults.Serializers` (falling back to its default). Resolution happens per request, so tests use whatever serializer your code is configured with, without any setup. Override it for a single handler with `handler.WithSerializer(...)` — only needed when the code under test sets a per-request serializer the handler can't otherwise see.
 
 One caveat: an object response body is produced with the serializer's `Serialize` (the same one used to send requests), so it accurately mirrors a real response only when that serializer round-trips symmetrically. To pin an exact wire payload, pass a **string** body — `RespondWithContent("<literal>", contentType)` is sent as-is, unserialized.
+
+## Upgrading to 1.0
+
+**Response headers are in one place.** `Headers` now contains all response headers, and `ContentHeaders` is removed. This applies to `FluentHttpResponse`, `FluentHttpResponse<T>` and `FluentHttpStreamResponse`.
+
+| Before | Now |
+|---|---|
+| `response.ContentHeaders.LastModified` | `response.Headers.LastModified` |
+| `response.ContentHeaders.GetValues("Expires")` | `response.Headers.GetValues("Expires")` |
+| `HttpResponseHeaders h = response.Headers;` | `HttpResponseHeaders h = response.InnerResponse.Headers;` |
+| `response.Headers.Add(...)` / `.Remove(...)` | `response.InnerResponse.Headers.Add(...)` / `.Remove(...)` |
+
+- Reading from `Headers` by name or through typed properties such as `Headers.Location` works as before.
+- A loop over `Headers` now also gives the content headers, such as `Content-Type`.
+- `response.ToString()` prints one list of headers. The separate `Content Headers:` part is gone.
+- Libraries compiled against an earlier version that use `Headers` must be recompiled.
 
 ## License
 

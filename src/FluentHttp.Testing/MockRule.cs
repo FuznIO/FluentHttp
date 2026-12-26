@@ -231,6 +231,57 @@ public sealed class MockRule
     }
 
     /// <summary>
+    /// Responds with a body built from the incoming request by a factory. A returned string is
+    /// sent as-is, and any other object is serialized with the serializer registered for the content type.
+    /// To also choose the status code per request, use <c>RespondWith</c> with a factory. Starts a new response sequence.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for sequencing with <c>ThenRespondWith*</c>.</returns>
+    public MockRule RespondWithContent<T>(Func<CapturedRequest, T> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewPrimary(), statusCode, contentType, (request, _) => Task.FromResult<object?>(contentFactory(request)));
+    }
+
+    /// <summary>
+    /// Responds with a body built from the incoming request by an asynchronous factory. A returned string is
+    /// sent as-is, and any other object is serialized with the serializer registered for the content type.
+    /// To also choose the status code per request, use <c>RespondWith</c> with a factory. Starts a new response sequence.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The asynchronous factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for sequencing with <c>ThenRespondWith*</c>.</returns>
+    public MockRule RespondWithContent<T>(Func<CapturedRequest, Task<T>> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewPrimary(), statusCode, contentType, async (request, _) => await contentFactory(request));
+    }
+
+    /// <summary>
+    /// Responds with a body built from the incoming request by an asynchronous factory that also receives the request's cancellation token. A returned string is
+    /// sent as-is, and any other object is serialized with the serializer registered for the content type.
+    /// To also choose the status code per request, use <c>RespondWith</c> with a factory. Starts a new response sequence.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The asynchronous factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for sequencing with <c>ThenRespondWith*</c>.</returns>
+    public MockRule RespondWithContent<T>(Func<CapturedRequest, CancellationToken, Task<T>> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewPrimary(), statusCode, contentType, async (request, cancellationToken) => await contentFactory(request, cancellationToken));
+    }
+
+    /// <summary>
     /// Responds with a fully custom <see cref="HttpResponseMessage"/>. Starts a new response sequence.
     /// </summary>
     /// <param name="response">The response to return.</param>
@@ -284,7 +335,7 @@ public sealed class MockRule
         => ConfigureBuilt(NewNext(), statusCode, body: null, contentType: null);
 
     /// <summary>
-    /// Adds the next response in the sequence with a body and content type (see <see cref="RespondWithContent"/>).
+    /// Adds the next response in the sequence with a body and content type (see <see cref="RespondWithContent(object, string?, HttpStatusCode)"/>).
     /// The last response repeats once exhausted.
     /// </summary>
     /// <param name="body">The response body - a string is sent raw; any other object is serialized.</param>
@@ -296,6 +347,57 @@ public sealed class MockRule
     {
         ArgumentNullException.ThrowIfNull(body);
         return ConfigureBuilt(NewNext(), statusCode, body, contentType);
+    }
+
+    /// <summary>
+    /// Adds the next response in the sequence with a body built from the incoming request by a factory.
+    /// The last response repeats once exhausted, and its factory is invoked again for each request.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for further sequencing.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when called before a <c>RespondWith*</c> method.</exception>
+    public MockRule ThenRespondWithContent<T>(Func<CapturedRequest, T> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewNext(), statusCode, contentType, (request, _) => Task.FromResult<object?>(contentFactory(request)));
+    }
+
+    /// <summary>
+    /// Adds the next response in the sequence with a body built from the incoming request by an asynchronous factory.
+    /// The last response repeats once exhausted, and its factory is invoked again for each request.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The asynchronous factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for further sequencing.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when called before a <c>RespondWith*</c> method.</exception>
+    public MockRule ThenRespondWithContent<T>(Func<CapturedRequest, Task<T>> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewNext(), statusCode, contentType, async (request, _) => await contentFactory(request));
+    }
+
+    /// <summary>
+    /// Adds the next response in the sequence with a body built from the incoming request by an asynchronous factory that also receives the request's cancellation token.
+    /// The last response repeats once exhausted, and its factory is invoked again for each request.
+    /// </summary>
+    /// <typeparam name="T">The type of the response body.</typeparam>
+    /// <param name="contentFactory">The asynchronous factory invoked for each matched request. Must not return <c>null</c>.</param>
+    /// <param name="contentType">The Content-Type for the body. Defaults to <c>application/json</c>.</param>
+    /// <param name="statusCode">The HTTP status code to return. Defaults to 200 OK.</param>
+    /// <returns>The current rule, for further sequencing.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when called before a <c>RespondWith*</c> method.</exception>
+    public MockRule ThenRespondWithContent<T>(Func<CapturedRequest, CancellationToken, Task<T>> contentFactory, string? contentType = null, HttpStatusCode statusCode = HttpStatusCode.OK)
+        where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(contentFactory);
+        return ConfigureContentFactory(NewNext(), statusCode, contentType, async (request, cancellationToken) => await contentFactory(request, cancellationToken));
     }
 
     /// <summary>
@@ -363,7 +465,7 @@ public sealed class MockRule
         return true;
     }
 
-    internal async Task<HttpResponseMessage> CreateResponse(HttpRequestMessage request, CancellationToken cancellationToken)
+    internal async Task<HttpResponseMessage> CreateResponse(HttpRequestMessage request, CapturedRequest captured, CancellationToken cancellationToken)
     {
         var attempt = Interlocked.Increment(ref _matchCount);
 
@@ -382,7 +484,8 @@ public sealed class MockRule
             ResponseMode.Custom => await CloneResponse(spec, request, cancellationToken),
             ResponseMode.Factory => spec.ResponseFactory!(request),
             ResponseMode.AsyncFactory => await spec.AsyncResponseFactory!(request, cancellationToken),
-            _ => BuildResponse(request, spec),
+            ResponseMode.ContentFactory => BuildResponse(request, spec, await CreateContent(spec, captured, cancellationToken)),
+            _ => BuildResponse(request, spec, spec.Body),
         };
 
         ApplyResponseHeaders(response);
@@ -413,6 +516,15 @@ public sealed class MockRule
         spec.StatusCode = statusCode;
         spec.Body = body;
         spec.BodyContentType = contentType;
+        return this;
+    }
+
+    private MockRule ConfigureContentFactory(ResponseSpec spec, HttpStatusCode statusCode, string? contentType, Func<CapturedRequest, CancellationToken, Task<object?>> contentFactory)
+    {
+        spec.Mode = ResponseMode.ContentFactory;
+        spec.StatusCode = statusCode;
+        spec.BodyContentType = contentType;
+        spec.ContentFactory = contentFactory;
         return this;
     }
 
@@ -458,11 +570,17 @@ public sealed class MockRule
         return this;
     }
 
-    private HttpResponseMessage BuildResponse(HttpRequestMessage request, ResponseSpec spec)
+    private static async Task<object> CreateContent(ResponseSpec spec, CapturedRequest captured, CancellationToken cancellationToken)
+        => await spec.ContentFactory!(captured, cancellationToken)
+            ?? throw new MockHttpException(
+                $"The content factory returned null for the request: {captured.Method} {captured.RequestUri}. " +
+                "Return an object or a string. To respond without a body, use RespondWith(...).");
+
+    private HttpResponseMessage BuildResponse(HttpRequestMessage request, ResponseSpec spec, object? content)
     {
         var response = new HttpResponseMessage(spec.StatusCode) { RequestMessage = request };
 
-        if (spec.Body is null)
+        if (content is null)
         {
             response.Content = new StringContent(string.Empty);
             return response;
@@ -471,9 +589,9 @@ public sealed class MockRule
         // Mirror FluentHttp's WithContent: a string is sent as-is; any other object is serialized with
         // the serializer registered for the content type (defaulting to application/json).
         var contentType = spec.BodyContentType ?? "application/json";
-        var body = spec.Body is string raw
+        var body = content is string raw
             ? raw
-            : _owner.ResolveSerializer(contentType).Serialize(spec.Body);
+            : _owner.ResolveSerializer(contentType).Serialize(content);
 
         response.Content = new StringContent(body, Encoding.UTF8, contentType);
         return response;
@@ -542,6 +660,7 @@ public sealed class MockRule
         Custom,
         Factory,
         AsyncFactory,
+        ContentFactory,
         Exception,
         Timeout
     }
@@ -555,6 +674,7 @@ public sealed class MockRule
         public HttpResponseMessage? CustomResponse { get; set; }
         public Func<HttpRequestMessage, HttpResponseMessage>? ResponseFactory { get; set; }
         public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? AsyncResponseFactory { get; set; }
+        public Func<CapturedRequest, CancellationToken, Task<object?>>? ContentFactory { get; set; }
         public byte[]? CustomBodyBytes { get; set; }
         public Exception? Exception { get; set; }
     }

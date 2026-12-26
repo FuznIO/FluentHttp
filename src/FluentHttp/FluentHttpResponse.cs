@@ -30,6 +30,7 @@ public class FluentHttpResponse : IDisposable
         _rawBytes = rawBytes;
         _resolver = resolver;
         InnerResponse = response;
+        Headers = new FluentHttpHeaders(response);
 
         // Decode the content using the encoding specified in Content-Type header
         Content = DecodeContent(rawBytes, response.Content.Headers.ContentType);
@@ -61,6 +62,7 @@ public class FluentHttpResponse : IDisposable
         _resolver = other._resolver;
         _cookies = other._cookies;
         InnerResponse = other.InnerResponse;
+        Headers = other.Headers;
         Content = other.Content;
     }
 
@@ -70,14 +72,9 @@ public class FluentHttpResponse : IDisposable
     public HttpResponseMessage InnerResponse { get; }
 
     /// <summary>
-    /// Gets the response headers.
+    /// Gets all response headers, including content headers (e.g., Content-Type, Content-Length, Expires).
     /// </summary>
-    public HttpResponseHeaders Headers => InnerResponse.Headers;
-
-    /// <summary>
-    /// Gets the content headers (e.g., Content-Type, Content-Length).
-    /// </summary>
-    public HttpContentHeaders ContentHeaders => InnerResponse.Content.Headers;
+    public FluentHttpHeaders Headers { get; }
 
     /// <summary>
     /// Gets the response content as a string.
@@ -87,12 +84,12 @@ public class FluentHttpResponse : IDisposable
     /// <summary>
     /// Gets the Content-Type media type (e.g., "application/json").
     /// </summary>
-    public string? ContentType => ContentHeaders.ContentType?.MediaType;
+    public string? ContentType => Headers.ContentType?.MediaType;
 
     /// <summary>
     /// Gets the Content-Length, or null if not specified.
     /// </summary>
-    public long? ContentLength => ContentHeaders.ContentLength;
+    public long? ContentLength => Headers.ContentLength;
 
     /// <summary>
     /// Gets the cookies received in the response.
@@ -206,13 +203,6 @@ public class FluentHttpResponse : IDisposable
         {
             sb.AppendLine("Headers:");
             foreach (var header in Headers)
-                sb.AppendLine($"  {header.Key}: {string.Join(", ", header.Value)}");
-        }
-
-        if (ContentHeaders.Any())
-        {
-            sb.AppendLine("Content Headers:");
-            foreach (var header in ContentHeaders)
                 sb.AppendLine($"  {header.Key}: {string.Join(", ", header.Value)}");
         }
 
